@@ -73,7 +73,8 @@ export async function createApp({db,dataDir,provider:injectedProvider,vault:inje
       if(p==='/api/receipts/file'&&req.method==='GET'){send(res,await receipts.read(url.searchParams.get('id'),user));return;}
       if(user.role==='worker'&&p==='/api/state'&&req.method==='GET'){send(res,{version:'Jason Buying Engine 0.6',demo,user});return;}
       access.require(user);
-      if(p==='/api/sams/state'&&req.method==='GET'){send(res,{clubs:await store.get('sams_clubs',[]),categories:await store.get('sams_categories',[]),preferences:await store.get('sams_preferences',{clubs:[],categoryIds:['all'],dealTypes:['instant_savings']}),dealTypes:samsDealTypes,jobs:(await store.jobs()).filter(j=>j.scope?.retailer==='samsclub')});return;}
+      if(p==='/api/sams/state'&&req.method==='GET'){send(res,{clubs:await store.get('sams_clubs',[]),categories:await store.get('sams_categories',[]),preferences:await store.get('sams_preferences',{clubs:[],categoryIds:['all'],dealTypes:['instant_savings']}),dealTypes:samsDealTypes,sample:await store.get('sams_sample_latest'),jobs:(await store.jobs()).filter(j=>j.scope?.retailer==='samsclub')});return;}
+      if(p==='/api/sams/sample'&&req.method==='POST'){if(engine.starting||engine.running||upcLookup.busy||matching.lookupActive||prices.busy)throw new AppError('SCAN_ACTIVE','Finish other source lookups first.',{status:409});send(res,await sams.sample(body));return;}
       if(p==='/api/sams/clubs'&&req.method==='POST'){
         if(!/^\d{5}$/.test(String(body.zip)))throw new AppError('ZIP_INVALID','Enter a five-digit ZIP code.');
         const r=await provider.call('samsclub/clubs',{zip:String(body.zip),limit:20},body.force===true);

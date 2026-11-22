@@ -14,7 +14,21 @@ export function safeError(error) {
 
 export function eventFor(error, operation, elapsedMs=0) {
   return {id:randomUUID(), utc:new Date().toISOString(), operation, code:error instanceof AppError?error.code:'LOCAL_ERROR',
-    stage:error instanceof AppError?error.stage:'local', httpStatus:error.httpStatus ?? null, elapsedMs};
+    stage:error instanceof AppError?error.stage:'local', httpStatus:error.httpStatus ?? null, elapsedMs,
+    ...(transportCodes.has(error.transportCode)?{transportCode:error.transportCode}:{})};
+}
+
+const transportCodes=new Set(['EACCES','EPERM','ENOTFOUND','EAI_AGAIN','ECONNREFUSED','ECONNRESET','ETIMEDOUT','ENETUNREACH','EHOSTUNREACH','UND_ERR_CONNECT_TIMEOUT','CERT_HAS_EXPIRED','UNABLE_TO_VERIFY_LEAF_SIGNATURE','SELF_SIGNED_CERT_IN_CHAIN','DEPTH_ZERO_SELF_SIGNED_CERT']);
+export function transportError(error){
+  const cause=error?.cause;
+  const codes=[cause?.code,error?.code,...(Array.isArray(cause?.errors)?cause.errors.map(e=>e?.code):[])];
+  const transportCode=codes.find(c=>transportCodes.has(c));
+  const denied=codes.some(c=>c==='EACCES'||c==='EPERM'),timeout=error?.name==='TimeoutError'||['ETIMEDOUT','UND_ERR_CONNECT_TIMEOUT'].includes(transportCode);
+  const e=new AppError(denied?'NETWORK_ACCESS_DENIED':timeout?'PROVIDER_TIMEOUT':'NETWORK_ERROR',
+    denied?'Windows denied network access for the running 50TOC service. Restart 50TOC with network access enabled, then test the connection again.':timeout?'Scavio did not respond before the connection timed out. Saved research is retained.':'Scavio could not be reached. Check the internet connection and test again. Saved research is retained.',
+    {status:502,retryable:!denied,stage:'transport'});
+  if(transportCode)e.transportCode=transportCode;
+  return e;
 }
 
 export function nonnegativeNumber(value) {

@@ -100,7 +100,7 @@ export class ResearchEngine {
           task.status='failed';task.error=safeError(error);
           if(!(error instanceof AppError)){const event=eventFor(error,task.endpoint);task.error.eventId=event.id;await this.store.event(event);}
           await this.store.saveJob(job);
-          if(['AUTHENTICATION_FAILED','CREDITS_REQUIRED','ACCESS_DENIED','KEY_NOT_SAVED','KEY_STORAGE_FAILED','DPAPI_UNAVAILABLE','LOCAL_ERROR'].includes(task.error.code))break;
+          if(['NETWORK_ACCESS_DENIED','AUTHENTICATION_FAILED','CREDITS_REQUIRED','ACCESS_DENIED','KEY_NOT_SAVED','KEY_STORAGE_FAILED','DPAPI_UNAVAILABLE','LOCAL_ERROR'].includes(task.error.code))break;
         }
         if(job.status==='stopped')break;
       }

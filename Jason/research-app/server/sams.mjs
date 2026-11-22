@@ -24,7 +24,7 @@ export function samsPlan(input,categories=[]){
   else if(types.includes('instant_savings'))tasks.push(task('savings','samsclub/savings'));
   if(types.includes('clearance'))tasks.push(task('clearance','samsclub/category',{id:'1150109',name:'Clearance'}));
   return {scope:{retailer:'samsclub',clubs,categories:selected,dealTypes:types,force:input.force===true},tasks,minimumCredits:tasks.length,
-    explanation:'One credit per uncached page. Selected clubs do not multiply discovery pages. The feed chooses its own nearby club; selected-club price checks are a separate step. All returned pages and matching products are saved.'};
+    explanation:'Each uncached page is a paid request. A live savings sample used 2 credits; charges for the other Sam’s endpoints are not yet verified. Selected clubs do not multiply discovery pages. The feed chooses its own nearby club; selected-club price checks are a separate step. All returned pages and matching products are saved.'};
 }
 export function samsPage(payload,task){
   const data=payload?.data,items=data?.products;
@@ -56,6 +56,21 @@ export function samsOffer(item,{job,task,response,data,types,categories,verified
 }
 export class SamsResearchEngine{
   constructor(store,provider){Object.assign(this,{store,provider});this.running=null;this.starting=false;this.closing=false;}
+  async sample(input={}){
+    if(this.starting||this.running)throw new AppError('SCAN_ACTIVE','Wait for the current Sam’s Club request.',{status:409});
+    this.starting=true;
+    try{
+      if(await this.store.active())throw new AppError('SCAN_ACTIVE','Finish or stop Research before previewing.',{status:409});
+      if(!this.provider.configured())throw new AppError('KEY_NOT_SAVED','Connect Scavio in Settings first.');
+      // A preview always makes at most one provider request, regardless of total_pages.
+      const r=await this.provider.call('samsclub/savings',{page:1},input.force===true);
+      const data=r.json?.data;
+      if(!Array.isArray(data?.products)||data.products.some(p=>!p||!validId(itemId(p))))throw new AppError('SAMS_SCHEMA_CHANGED','The preview did not contain a usable product list.',{status:502});
+      const sample={observedAt:r.observedAt,cached:r.cached,endpoint:'samsclub/savings',requests:1,data,discoveryOnly:true};
+      await this.store.set('sams_sample_latest',sample);
+      return {sample};
+    }finally{this.starting=false;}
+  }
   async create(input){
     if(this.running||this.starting)throw new AppError('SCAN_ACTIVE','A Sam’s Club task is already running.',{status:409});this.starting=true;
     try{

@@ -4,7 +4,7 @@ import {identifierCandidates} from './identifiers.mjs';
 import {queryFor,makeEvidence,labelledBarcodes,searchResults,publicEvidenceUrl,summarizeEvidence,sameRetailerItem} from './upc-evidence.mjs';
 
 const ns='jason_research.',setting='upc_lookup_job',json=JSON.stringify;
-const blocked=new Set(['AUTHENTICATION_FAILED','CREDITS_REQUIRED','ACCESS_DENIED','KEY_NOT_SAVED','KEY_STORAGE_FAILED','DPAPI_UNAVAILABLE','RATE_LIMITED','PROVIDER_TIMEOUT','NETWORK_ERROR']);
+const blocked=new Set(['NETWORK_ACCESS_DENIED','AUTHENTICATION_FAILED','CREDITS_REQUIRED','ACCESS_DENIED','KEY_NOT_SAVED','KEY_STORAGE_FAILED','DPAPI_UNAVAILABLE','RATE_LIMITED','PROVIDER_TIMEOUT','NETWORK_ERROR']);
 const currentVerified=(upc,p)=>upc?.status==='verified'&&upc.scope==='club_package'&&upc.sourceSignature===p.sourceSignature;
 const unique=xs=>[...new Map(xs.map(x=>[x.id,x])).values()];
 

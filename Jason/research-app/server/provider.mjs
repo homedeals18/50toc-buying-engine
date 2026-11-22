@@ -3,7 +3,7 @@ import {existsSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 import path from 'node:path';
 import {createHash} from 'node:crypto';
-import {AppError,eventFor,redact,nonnegativeNumber} from './errors.mjs';
+import {AppError,eventFor,redact,nonnegativeNumber,transportError} from './errors.mjs';
 
 export class KeyVault {
   constructor(dir,{name='scavio',envName='SCAVIO_API_KEY'}={}){this.path=path.join(dir,name+'.key');this.envName=envName;this.name=name;this.value=null;this.memoryOnly=false;}
@@ -63,7 +63,7 @@ export class ScavioProvider {
           headers:{Authorization:'Bearer '+key,'Content-Type':'application/json'},
           ...(endpoint==='usage'?{}:{body:JSON.stringify(body)}),redirect:'error',signal:AbortSignal.timeout(this.timeout)
         });
-      }catch(e){throw new AppError(e.name==='TimeoutError'?'PROVIDER_TIMEOUT':'NETWORK_ERROR','Scavio could not be reached. The scan retains its last saved page.',{status:502,retryable:true,stage:'transport'});}
+      }catch(e){throw transportError(e);}
       httpStatus=response.status;
       if(!response.ok){
         const errors={401:['AUTHENTICATION_FAILED','Scavio rejected this API key.'],402:['CREDITS_REQUIRED','Scavio reports insufficient credits.'],403:['ACCESS_DENIED','Scavio denied access to this operation.'],429:['RATE_LIMITED','Scavio is limiting requests. Waiting before retry.']};

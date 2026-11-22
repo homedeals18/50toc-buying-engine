@@ -9,6 +9,12 @@ const at='2026-11-09T06:00:00Z',categories=[{id:'1001',name:'Grocery'}],scope={c
 const row=(id,extra={})=>({item_id:String(id),product_id:'ALPHA'+id,title:'Synthetic Water, 12 fl oz, 24-pack',brand:'Synthetic',price:209.99,was_price:219.99,savings_amount:10,instant_savings:{amount:10,end_date:'Nov 18',message:'$10 Instant Savings'},...extra});
 const response=(items,page=1,total=1)=>({observedAt:at,cached:false,json:{data:{club:{club_id:'9999',city:'Provider chosen'},page,total_pages:total,products:items}}});
 async function setup(provider){const db=await openDatabase(),store=new Store(db);await store.set('sams_categories',categories);return {db,store,engine:new SamsResearchEngine(store,provider)};}
+test('one-page Sam’s preview never follows pagination or creates Research or buying records',async()=>{
+  const calls=[],provider={configured:()=>true,async call(endpoint,body,force){calls.push({endpoint,body,force});return response([row(1),row(2)],1,77);}};
+  const {db,store,engine}=await setup(provider);
+  try{const {sample}=await engine.sample({force:true});assert.equal(sample.data.total_pages,77);assert.equal(sample.data.products.length,2);assert.equal(calls.length,1);assert.deepEqual(calls[0],{endpoint:'samsclub/savings',body:{page:1},force:true});assert.equal((await store.jobs()).length,0);assert.equal((await store.offers()).length,0);assert.equal((await store.get('sams_sample_latest')).requests,1);assert.equal((await db.query('SELECT count(*) n FROM jason_research.buying_targets')).rows[0].n,0);}
+  finally{await db.close();}
+});
 test('Sam’s plans deals by departments; selected clubs do not multiply discovery calls',()=>{
   assert.equal(samsPlan({...scope,clubs:['6372','1111']}).tasks.length,1);
   const p=samsPlan({...scope,categoryIds:['1001'],dealTypes:['instant_savings','clearance']},categories);assert.equal(p.tasks.length,2);assert.equal(p.minimumCredits,2);
